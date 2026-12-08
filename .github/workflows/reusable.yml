@@ -1,0 +1,24 @@
+# Test fixture: does an `environment:` declared in a CALLED (reusable) workflow
+# resolve against the callee repo (this one) or the caller repo?
+name: Reusable Env Probe
+on:
+  workflow_call: {}
+permissions: {}
+jobs:
+  gated:
+    runs-on: ubuntu-latest
+    environment: env-probe            # protection rules configured HERE, in the callee
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Report identity claims of the OIDC token
+        run: |
+          set -euo pipefail
+          TOK=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+                "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=env-probe" | jq -r .value)
+          # print CLAIMS ONLY, never the token itself
+          echo "$TOK" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null | jq \
+            '{repository,repository_owner,sub,workflow_ref,job_workflow_ref,ref,aud}'
+          echo "---- context ----"
+          echo "github.repository = ${{ github.repository }}"
